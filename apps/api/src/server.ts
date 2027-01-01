@@ -128,13 +128,12 @@ app.post("/v1/chat", { preHandler: authenticate, config: { rateLimit: { max: 20,
     const created = await db.query<{ id: string }>("INSERT INTO conversations (user_id, title) VALUES ($1, $2) RETURNING id", [user.id, parsed.data.message.slice(0, 72)]);
     conversationId = created.rows[0]!.id;
   }
-  await db.query("INSERT INTO messages (conversation_id, role, content) VALUES ($1, 'user', $2)", [conversationId, parsed.data.message]);
-  const history = await db.query<{ role: "user" | "assistant"; content: string }>("SELECT role, content FROM (SELECT role, content, created_at FROM messages WHERE conversation_id = $1 ORDER BY created_at DESC LIMIT 30) recent ORDER BY created_at ASC", [conversationId]);
+  const history = await db.query<{ role: "user" | "assistant"; content: string }>("SELECT role, content FROM (SELECT role, content, created_at FROM messages WHERE conversation_id = $1 ORDER BY created_at DESC LIMIT 29) recent ORDER BY created_at ASC", [conversationId]);
   try {
     const response = await fetch(baseUrl + "/chat/completions", {
       method: "POST",
       headers: { "content-type": "application/json", authorization: "Bearer " + apiKey },
-      body: JSON.stringify({ model, messages: [{ role: "system", content: "You are ALPHA AI, a capable and honest assistant. Be clear about limitations. Never claim an external action was completed unless a tool confirms it." }, ...history.rows] }),
+      body: JSON.stringify({ model, messages: [{ role: "system", content: "You are ALPHA AI, a capable and honest assistant. Be clear about limitations. Never claim an external action was completed unless a tool confirms it." }, ...history.rows, { role: "user", content: parsed.data.message }] }),
       signal: AbortSignal.timeout(90000),
     });
     if (!response.ok) {
@@ -144,8 +143,18 @@ app.post("/v1/chat", { preHandler: authenticate, config: { rateLimit: { max: 20,
     const data = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
     const answer = data.choices?.[0]?.message?.content;
     if (typeof answer !== "string" || !answer.trim()) return reply.code(502).send({ error: "The AI provider returned an empty response" });
-    await db.query("INSERT INTO messages (conversation_id, role, content) VALUES ($1, 'assistant', $2)", [conversationId, answer]);
-    await db.query("UPDATE conversations SET updated_at = NOW() WHERE id = $1 AND user_id = $2", [conversationId, user.id]);
+    const client = await db.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("INSERT INTO messages (conversation_id, role, content) VALUES ($1, 'user', $2), ($1, 'assistant', $3)", [conversationId, parsed.data.message, answer]);
+      await client.query("UPDATE conversations SET updated_at = NOW() WHERE id = $1 AND user_id = $2", [conversationId, user.id]);
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
     return { conversationId, message: { role: "assistant", content: answer } };
   } catch (error) {
     request.log.error(error);
