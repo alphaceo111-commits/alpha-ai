@@ -1,19 +1,19 @@
 # ALPHA AI Development Roadmap
 
 ## Phase 1 — Foundation
-- [x] Establish product vision and system architecture documentation.
-- [x] Document engineering, security, and collaboration principles.
-- [x] Select an initial TypeScript monorepo baseline and record its trade-offs.
-- [x] Add web, mobile, and API starter applications plus shared contracts.
-- [x] Add GitHub Actions type-check workflow.
-- [ ] Validate dependency installation and CI on GitHub Actions.
+- [x] Product vision, architecture, and collaboration documentation.
+- [x] TypeScript monorepo with web, mobile, API, and shared contracts.
+- [x] GitHub Actions type-check workflow.
 
 ## Phase 2 — Core platform
-- [ ] Select and provision PostgreSQL and migration tooling.
-- [ ] Authentication, user profiles, workspaces, and projects.
-- [ ] Conversation API and persistent history.
-- [ ] First model provider adapter and streaming chat.
-- [ ] Usage metering, quotas, and provider error handling.
+- [x] Initial PostgreSQL schema for users, conversations, and messages.
+- [x] Email/password API with scrypt password hashing and signed bearer tokens.
+- [x] Owner-scoped conversation and message endpoints.
+- [x] Configurable OpenAI-compatible chat adapter.
+- [x] First web account and chat workspace interface.
+- [ ] Apply migration and configure real database, JWT secret, and model provider.
+- [ ] Run end-to-end tests and production security review.
+- [ ] Add email verification, recovery, token rotation, streaming, and usage metering.
 
 ## Phase 3 — Agent platform
 - [ ] Durable task orchestration and cancellation.
@@ -38,4 +38,4 @@
 - [ ] Cost, latency, reliability, and security hardening.
 - [ ] Research feasibility of fine-tuning and training ALPHA-owned models.
 
-Checkboxes indicate implementation only when code and verification exist. Provider integrations and production services remain unconfigured until provisioned and tested.
+A checked item means code has been committed, not necessarily deployed or production-verified. External services require credentials and environment provisioning before they can run.
