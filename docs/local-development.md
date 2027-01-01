@@ -32,10 +32,10 @@ Change the local password before sharing the machine or exposing the database po
 
 ## 3. Apply the schema
 
-Run the SQL in `apps/api/migrations/0001_core.sql` against the local `alpha_ai` database. For example:
+Apply the tracked migration from the API package (the runner records applied migrations and safely skips them on subsequent runs):
 
 ```bash
-docker compose exec -T postgres psql -U alpha -d alpha_ai < apps/api/migrations/0001_core.sql
+pnpm --filter @alpha/api db:migrate
 ```
 
 ## 4. Configure the API
