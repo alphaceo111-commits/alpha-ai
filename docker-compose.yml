@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: alpha-ai-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: alpha_ai
+      POSTGRES_USER: alpha
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-this-local-password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - alpha_ai_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U alpha -d alpha_ai"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  alpha_ai_postgres:
