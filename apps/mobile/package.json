@@ -1,7 +1,7 @@
 {
   "name": "@alpha/mobile",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "main": "expo-router/entry",
   "scripts": {
     "start": "expo start",
@@ -11,6 +11,7 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.57.0",
     "expo": "54.0.33",
     "expo-router": "6.0.23",
     "expo-status-bar": "3.0.9",
