@@ -49,6 +49,10 @@ WEB_ORIGIN=http://localhost:3000
 AI_API_KEY=replace-with-provider-key
 AI_MODEL=replace-with-provider-model
 AI_BASE_URL=https://api.openai.com/v1
+# Optional: enables email verification and password reset delivery through Resend
+RESEND_API_KEY=replace-with-resend-server-key
+EMAIL_FROM=ALPHA AI <auth@your-verified-domain.com>
+APP_URL=http://localhost:3000
 API_PORT=4000
 ```
 
@@ -59,6 +63,8 @@ openssl rand -hex 32
 ```
 
 The AI key and JWT secret belong only in the API server environment. Never put them in web or mobile public environment variables.
+
+Email verification and password recovery use single-use, 30-minute links. The API stores only SHA-256 token hashes. To enable delivery, configure `RESEND_API_KEY` and a verified sender in `EMAIL_FROM`; `APP_URL` must point to the public web app. Without these values, the endpoints return generic responses but no email is sent. The web verification and reset pages still need to be connected to these API endpoints before this is a complete user-facing flow.
 
 ## 5. Start the API and web app
 
