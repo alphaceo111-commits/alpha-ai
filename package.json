@@ -1,0 +1,14 @@
+{
+  "name": "alpha-ai",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@10.12.1",
+  "engines": { "node": ">=22.0.0" },
+  "scripts": {
+    "dev:web": "pnpm --filter @alpha/web dev",
+    "dev:api": "pnpm --filter @alpha/api dev",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint"
+  },
+  "devDependencies": { "typescript": "5.9.3" }
+}

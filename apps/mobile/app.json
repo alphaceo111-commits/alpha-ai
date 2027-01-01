@@ -1,0 +1,14 @@
+{
+  "expo": {
+    "name": "ALPHA AI",
+    "slug": "alpha-ai",
+    "scheme": "alphaai",
+    "version": "0.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "dark",
+    "plugins": ["expo-router"],
+    "experiments": { "typedRoutes": true },
+    "android": { "package": "ai.alpha.mobile" },
+    "ios": { "bundleIdentifier": "ai.alpha.mobile" }
+  }
+}

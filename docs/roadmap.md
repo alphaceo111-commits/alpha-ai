@@ -3,10 +3,13 @@
 ## Phase 1 — Foundation
 - [x] Establish product vision and system architecture documentation.
 - [x] Document engineering, security, and collaboration principles.
-- [ ] Select and validate implementation stack and hosting.
-- [ ] Add CI checks and repository templates.
+- [x] Select an initial TypeScript monorepo baseline and record its trade-offs.
+- [x] Add web, mobile, and API starter applications plus shared contracts.
+- [x] Add GitHub Actions type-check workflow.
+- [ ] Validate dependency installation and CI on GitHub Actions.
 
 ## Phase 2 — Core platform
+- [ ] Select and provision PostgreSQL and migration tooling.
 - [ ] Authentication, user profiles, workspaces, and projects.
 - [ ] Conversation API and persistent history.
 - [ ] First model provider adapter and streaming chat.
@@ -35,4 +38,4 @@
 - [ ] Cost, latency, reliability, and security hardening.
 - [ ] Research feasibility of fine-tuning and training ALPHA-owned models.
 
-Checkboxes indicate documentation and planning only. Implementation items remain unchecked until built and verified.
+Checkboxes indicate implementation only when code and verification exist. Provider integrations and production services remain unconfigured until provisioned and tested.
