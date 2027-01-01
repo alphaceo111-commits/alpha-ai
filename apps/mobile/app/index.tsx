@@ -1,44 +1,103 @@
-import { SafeAreaView, StyleSheet, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import * as SecureStore from "expo-secure-store";
 
-const items = [
-  ["01", "Research", "Find and understand information."],
-  ["02", "Create", "Turn ideas into useful content."],
-  ["03", "Build", "Develop software with guided agents."],
-  ["04", "Operate", "Coordinate approved workflows."],
-];
+const API = process.env.EXPO_PUBLIC_API_BASE_URL ?? "http://localhost:4000";
+type Message = { role: "user" | "assistant"; content: string };
+type User = { id: string; email: string; displayName: string };
 
 export default function HomeScreen() {
+  const [token, setToken] = useState("");
+  const [user, setUser] = useState<User | null>(null);
+  const [mode, setMode] = useState<"register" | "login">("register");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [draft, setDraft] = useState("");
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [conversationId, setConversationId] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    void SecureStore.getItemAsync("alpha-session").then(saved => { if (saved) setToken(saved); });
+  }, []);
+  useEffect(() => {
+    if (!token) return;
+    void SecureStore.setItemAsync("alpha-session", token);
+    void fetch(API + "/v1/me", { headers: { authorization: "Bearer " + token } })
+      .then(async r => { if (!r.ok) throw new Error("Session expired"); return r.json(); })
+      .then(data => setUser(data.user))
+      .catch(() => { void SecureStore.deleteItemAsync("alpha-session"); setToken(""); });
+  }, [token]);
+
+  async function request(path: string, body?: unknown) {
+    const response = await fetch(API + path, {
+      method: body ? "POST" : "GET",
+      headers: { "content-type": "application/json", ...(token ? { authorization: "Bearer " + token } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error ?? "Request failed");
+    return data;
+  }
+  async function authenticate() {
+    setBusy(true); setError("");
+    try {
+      const body = mode === "register" ? { email, password, displayName: name } : { email, password };
+      const result = await request("/v1/auth/" + mode, body);
+      setUser(result.user); setToken(result.token); setPassword("");
+    } catch (e) { setError(e instanceof Error ? e.message : "Could not sign in"); }
+    finally { setBusy(false); }
+  }
+  async function send() {
+    if (!draft.trim() || busy) return;
+    const content = draft.trim();
+    setDraft(""); setMessages(old => [...old, { role: "user", content }]); setBusy(true); setError("");
+    try {
+      const result = await request("/v1/chat", { conversationId: conversationId || undefined, message: content });
+      setConversationId(result.conversationId);
+      setMessages(old => [...old, result.message]);
+    } catch (e) { setDraft(content); setError(e instanceof Error ? e.message : "Message failed"); }
+    finally { setBusy(false); }
+  }
+  async function signOut() {
+    await SecureStore.deleteItemAsync("alpha-session");
+    setToken(""); setUser(null); setMessages([]); setConversationId("");
+  }
+
+  if (!user) return (
+    <SafeAreaView style={styles.safe}>
+      <View style={styles.auth}>
+        <Text style={styles.brand}>A <Text style={styles.brandWhite}>ALPHA AI</Text></Text>
+        <Text style={styles.eyebrow}>YOUR INTELLIGENCE WORKSPACE</Text>
+        <Text style={styles.title}>{mode === "register" ? "Create your account." : "Welcome back."}</Text>
+        {mode === "register" && <TextInput accessibilityLabel="Display name" placeholder="Display name" placeholderTextColor="#758197" value={name} onChangeText={setName} style={styles.input} />}
+        <TextInput accessibilityLabel="Email" placeholder="Email" placeholderTextColor="#758197" autoCapitalize="none" keyboardType="email-address" value={email} onChangeText={setEmail} style={styles.input} />
+        <TextInput accessibilityLabel="Password" placeholder="Password (12+ characters)" placeholderTextColor="#758197" secureTextEntry value={password} onChangeText={setPassword} style={styles.input} />
+        {!!error && <Text style={styles.error}>{error}</Text>}
+        <Pressable style={styles.primary} disabled={busy} onPress={() => void authenticate()}><Text style={styles.primaryText}>{busy ? "Please wait…" : mode === "register" ? "Create account" : "Sign in"}</Text></Pressable>
+        <Pressable onPress={() => { setMode(mode === "register" ? "login" : "register"); setError(""); }}><Text style={styles.switch}>{mode === "register" ? "Already registered? Sign in" : "Create a new account"}</Text></Pressable>
+      </View>
+    </SafeAreaView>
+  );
+
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.container}>
-        <Text style={styles.brand}>A <Text style={styles.brandAccent}>ALPHA AI</Text></Text>
-        <Text style={styles.eyebrow}>ONE INTELLIGENCE. MANY CAPABILITIES.</Text>
-        <Text style={styles.heading}>Your work,{"\n"}<Text style={styles.accent}>amplified.</Text></Text>
-        <Text style={styles.body}>A unified workspace for thinking, creating, building, and getting meaningful work done.</Text>
-        <View style={styles.notice}><View style={styles.dot}/><Text style={styles.noticeText}>Foundation build. AI providers are not connected yet.</Text></View>
-        <View style={styles.grid}>
-          {items.map(([number, title, detail]) => <View key={title} style={styles.card}><Text style={styles.number}>{number}</Text><Text style={styles.cardTitle}>{title}</Text><Text style={styles.detail}>{detail}</Text></View>)}
-        </View>
-      </View>
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <View style={styles.header}><Text style={styles.brand}>A <Text style={styles.brandWhite}>ALPHA AI</Text></Text><Pressable onPress={() => void signOut()}><Text style={styles.switch}>Sign out</Text></Pressable></View>
+        <ScrollView contentContainerStyle={styles.chat}>
+          {messages.length === 0 ? <View style={styles.welcome}><Text style={styles.eyebrow}>INTELLIGENCE, READY TO WORK</Text><Text style={styles.title}>What are we{"\n"}<Text style={styles.accent}>building today?</Text></Text><Text style={styles.muted}>Welcome, {user.displayName}. Ask a question or start exploring an idea.</Text></View> : messages.map((m,i) => <View key={i} style={[styles.bubble,m.role === "user" ? styles.userBubble : styles.aiBubble]}><Text style={styles.role}>{m.role === "user" ? "YOU" : "ALPHA"}</Text><Text style={styles.message}>{m.content}</Text></View>)}
+          {busy && <ActivityIndicator color="#7be5df" />}
+          {!!error && <Text style={styles.error}>{error}</Text>}
+        </ScrollView>
+        <View style={styles.composer}><TextInput accessibilityLabel="Message ALPHA" placeholder="Message ALPHA…" placeholderTextColor="#758197" multiline value={draft} onChangeText={setDraft} style={styles.draft}/><Pressable style={styles.send} disabled={busy || !draft.trim()} onPress={() => void send()}><Text style={styles.sendText}>↑</Text></Pressable></View>
+        <Text style={styles.disclaimer}>ALPHA can make mistakes. Verify important information.</Text>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: "#080b12" },
-  container: { flex: 1, padding: 24, justifyContent: "center" },
-  brand: { color: "#7be5df", fontSize: 18, fontWeight: "800", letterSpacing: 2, marginBottom: 54 },
-  brandAccent: { color: "#f2f5fb" },
-  eyebrow: { color: "#7be5df", fontSize: 10, letterSpacing: 2, marginBottom: 18 },
-  heading: { color: "#f2f5fb", fontSize: 58, lineHeight: 61, fontWeight: "800", letterSpacing: -3 },
-  accent: { color: "#8ba8ff" },
-  body: { color: "#aeb8ca", fontSize: 15, lineHeight: 24, marginTop: 18, maxWidth: 500 },
-  notice: { flexDirection: "row", alignItems: "center", backgroundColor: "#101a2a", borderColor: "#26354b", borderWidth: 1, borderRadius: 9, padding: 12, marginTop: 24, alignSelf: "flex-start" },
-  dot: { width: 7, height: 7, borderRadius: 5, backgroundColor: "#7be5df", marginRight: 10 },
-  noticeText: { color: "#c4ccda", fontSize: 11 },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 28 },
-  card: { width: "48%", minHeight: 112, padding: 14, borderRadius: 10, borderWidth: 1, borderColor: "#242c3b", backgroundColor: "#101522" },
-  number: { color: "#7be5df", fontSize: 10 },
-  cardTitle: { color: "#f2f5fb", fontWeight: "700", fontSize: 16, marginTop: 10 },
-  detail: { color: "#929bad", fontSize: 11, lineHeight: 16, marginTop: 4 }
+  safe:{flex:1,backgroundColor:"#080b12"},flex:{flex:1},auth:{flex:1,justifyContent:"center",padding:26},brand:{color:"#7be5df",fontSize:19,fontWeight:"800",letterSpacing:2,marginBottom:44},brandWhite:{color:"#f2f5fb"},eyebrow:{color:"#7be5df",fontSize:10,letterSpacing:2,marginBottom:15},title:{color:"#f2f5fb",fontSize:39,lineHeight:45,fontWeight:"800",letterSpacing:-1.5,marginBottom:24},accent:{color:"#8ba8ff"},input:{backgroundColor:"#101725",borderWidth:1,borderColor:"#30394b",borderRadius:10,color:"#f2f5fb",padding:15,marginBottom:12},primary:{backgroundColor:"#8ba8ff",borderRadius:10,padding:15,alignItems:"center",marginTop:8},primaryText:{color:"#07101c",fontWeight:"800"},switch:{color:"#8ba8ff",fontSize:12,textAlign:"center",marginTop:20},error:{color:"#ff9a9a",fontSize:12,marginVertical:10},header:{height:58,paddingHorizontal:18,borderBottomWidth:1,borderBottomColor:"#242c3b",flexDirection:"row",alignItems:"center",justifyContent:"space-between"},chat:{padding:18,gap:15,flexGrow:1,justifyContent:"center"},welcome:{paddingVertical:35},muted:{color:"#929bad",fontSize:14,lineHeight:22},bubble:{padding:14,borderRadius:12,borderWidth:1,maxWidth:"92%"},userBubble:{alignSelf:"flex-end",backgroundColor:"#18233a",borderColor:"#2b3b5a"},aiBubble:{alignSelf:"flex-start",backgroundColor:"#101725",borderColor:"#242c3b"},role:{color:"#7be5df",fontSize:10,letterSpacing:1.5,marginBottom:7},message:{color:"#e7edf8",fontSize:14,lineHeight:22},composer:{margin:14,padding:10,borderWidth:1,borderColor:"#30394b",borderRadius:12,backgroundColor:"#101725",flexDirection:"row",alignItems:"flex-end"},draft:{flex:1,minHeight:42,maxHeight:120,color:"#f2f5fb",padding:8},send:{width:38,height:38,borderRadius:9,backgroundColor:"#8ba8ff",alignItems:"center",justifyContent:"center"},sendText:{fontSize:23,color:"#07101c"},disclaimer:{color:"#68758a",fontSize:9,textAlign:"center",marginBottom:8}
 });

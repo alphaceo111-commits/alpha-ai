@@ -6,12 +6,13 @@
 - [x] GitHub Actions type-check workflow.
 
 ## Phase 2 — Core platform
-- [x] Initial PostgreSQL schema for users, conversations, and messages.
+- [x] PostgreSQL schema for users, conversations, and messages.
 - [x] Email/password API with scrypt password hashing and signed bearer tokens.
 - [x] Owner-scoped conversation and message endpoints.
 - [x] Configurable OpenAI-compatible chat adapter.
-- [x] First web account and chat workspace interface.
-- [ ] Apply migration and configure real database, JWT secret, and model provider.
+- [x] Web account and chat workspace interface.
+- [x] Mobile account and chat client with secure token storage.
+- [ ] Apply database migration and configure real database, JWT secret, and model provider.
 - [ ] Run end-to-end tests and production security review.
 - [ ] Add email verification, recovery, token rotation, streaming, and usage metering.
 
