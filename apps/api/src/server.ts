@@ -11,8 +11,8 @@ import { healthResponseSchema } from "@alpha/contracts";
 
 const scrypt = promisify(scryptCallback);
 const app = Fastify({ logger: true, bodyLimit: 32 * 1024 });
-const pool = process.env.DATABASE_URL ? new Pool({ connectionString: process.env.DATABASE_URL, max: 10 }) : null;
-const jwtSecret = process.env.JWT_SECRET ? new TextEncoder().encode(process.env.JWT_SECRET) : null;
+const pool = process.env.DATABASE_URL ? new Pool({ connectionString: process.env.DATABASE_URL, max: 10, ...(process.env.DATABASE_SSL === "true" ? { ssl: { rejectUnauthorized: true } } : {}) }) : null;
+const jwtSecret = process.env.JWT_SECRET && Buffer.byteLength(process.env.JWT_SECRET, "utf8") >= 32 ? new TextEncoder().encode(process.env.JWT_SECRET) : null;
 const emailSchema = z.string().trim().email().max(254).transform(v => v.toLowerCase());
 const registerSchema = z.object({ email: emailSchema, password: z.string().min(12).max(128), displayName: z.string().trim().min(2).max(60) });
 const loginSchema = z.object({ email: emailSchema, password: z.string().min(1).max(128) });
