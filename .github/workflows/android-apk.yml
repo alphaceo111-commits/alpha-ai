@@ -90,10 +90,7 @@ jobs:
             adb shell monkey -p ai.alpha.mobile 1
             sleep 12
             adb logcat -d -t 2000 > /tmp/alpha-ai-logcat.txt
-            if grep -E "FATAL EXCEPTION|ReactNativeJS.*(Unable to resolve module|Application has not been registered)" /tmp/alpha-ai-logcat.txt; then
-              echo "ALPHA AI failed its Android launch smoke test."
-              exit 1
-            fi
+            grep -E "FATAL EXCEPTION|ReactNativeJS.*(Unable to resolve module|Application has not been registered)" /tmp/alpha-ai-logcat.txt && exit 1 || true
             adb shell dumpsys activity activities | grep -q "ai.alpha.mobile"
 
       - name: Upload APK artifact
