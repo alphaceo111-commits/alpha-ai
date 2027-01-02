@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { supabase } from "../lib/supabase";
 
-const API = process.env.EXPO_PUBLIC_API_BASE_URL ?? "http://localhost:4000";
+import { API_BASE_URL } from "../lib/config";
+
+const API = API_BASE_URL;
 type Message = { role: "user" | "assistant"; content: string };
 type User = { id: string; email: string; displayName: string };
 
