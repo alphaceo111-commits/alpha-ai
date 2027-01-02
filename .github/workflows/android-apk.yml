@@ -3,7 +3,7 @@ name: Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, fix/native-android-no-expo]
     paths:
       - "apps/mobile/**"
       - "pnpm-lock.yaml"
@@ -17,9 +17,9 @@ permissions:
 
 jobs:
   build-apk:
-    name: Build ALPHA AI Android APK
+    name: Build and smoke-test native ALPHA AI APK
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -40,25 +40,59 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+      - name: Install workspace dependencies and typecheck
+        run: |
+          pnpm install --no-frozen-lockfile
+          pnpm --filter @alpha/mobile typecheck
 
-      - name: Generate native Android project
-        working-directory: apps/mobile
-        run: pnpm exec expo prebuild --platform android --no-install
+      - name: Generate native React Native Android project (no Expo)
+        env:
+          ALPHA_API_BASE_URL: ${{ vars.ALPHA_API_BASE_URL }}
+        run: |
+          set -euo pipefail
+          NATIVE_DIR="$RUNNER_TEMP/AlphaMobile"
+          npx --yes @react-native-community/cli@20.0.2 init AlphaMobile --version 0.81.5 --directory "$NATIVE_DIR" --package-name ai.alpha.mobile --skip-install
+          cp apps/mobile/app.json "$NATIVE_DIR/app.json"
+          cp apps/mobile/App.tsx "$NATIVE_DIR/App.tsx"
+          cp apps/mobile/index.js "$NATIVE_DIR/index.js"
+          mkdir -p "$NATIVE_DIR/src/app" "$NATIVE_DIR/src/lib"
+          cp apps/mobile/app/index.tsx "$NATIVE_DIR/src/app/index.tsx"
+          cp apps/mobile/lib/supabase.ts "$NATIVE_DIR/src/lib/supabase.ts"
+          cp apps/mobile/lib/config.ts "$NATIVE_DIR/src/lib/config.ts"
+          if [ -n "${ALPHA_API_BASE_URL:-}" ]; then
+            sed -i "s#http://10.0.2.2:4000#${ALPHA_API_BASE_URL}#g" "$NATIVE_DIR/src/lib/config.ts"
+          fi
+          cd "$NATIVE_DIR"
+          npm install --no-audit --no-fund
+          npm install --no-audit --no-fund @supabase/supabase-js@^2.57.0 react-native-keychain@^9.2.2 react-native-safe-area-context@5.6.2 react-native-url-polyfill@^2.0.0
 
       - name: Build release APK
-        working-directory: apps/mobile/android
-        run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon assembleRelease
+        working-directory: ${{ runner.temp }}/AlphaMobile/android
+        run: ./gradlew --no-daemon assembleRelease
 
       - name: Prepare APK
         run: |
+          set -euo pipefail
           mkdir -p dist
-          APK="$(find apps/mobile/android/app/build/outputs/apk/release -type f -name '*.apk' | head -n 1)"
-          test -n "$APK"
-          cp "$APK" dist/alpha-ai.apk
+          cp "$RUNNER_TEMP/AlphaMobile/android/app/build/outputs/apk/release/app-release.apk" dist/alpha-ai.apk
+          test -s dist/alpha-ai.apk
+
+      - name: Install and launch APK on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          profile: pixel_2
+          script: |
+            adb install -r dist/alpha-ai.apk
+            adb shell monkey -p ai.alpha.mobile 1
+            sleep 12
+            adb logcat -d -t 2000 > /tmp/alpha-ai-logcat.txt
+            if grep -E "FATAL EXCEPTION|ReactNativeJS.*(Unable to resolve module|Application has not been registered)" /tmp/alpha-ai-logcat.txt; then
+              echo "ALPHA AI failed its Android launch smoke test."
+              exit 1
+            fi
+            adb shell dumpsys activity activities | grep -q "ai.alpha.mobile"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
