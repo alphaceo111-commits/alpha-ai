@@ -5,7 +5,7 @@
 ## Selected baseline
 - **Monorepo:** pnpm workspaces and TypeScript.
 - **Web:** Next.js App Router with React.
-- **Mobile:** Expo + React Native + Expo Router, targeting Android and iOS.
+- **Mobile:** React Native CLI with native Android Gradle project; no Expo or EAS. iOS native project is not part of this Android migration.
 - **API:** Fastify on Node.js, with Zod-backed shared contracts.
 - **Contracts:** Shared TypeScript/Zod package to keep client and server payloads aligned.
 - **CI:** GitHub Actions for install and type checking.
